@@ -411,6 +411,24 @@ function wire() {
     goTo($("#pos-input").value);
   });
 
+  // The ▲▼ spinner and the ↑ ↓ keys step the row number and jump there at once.
+  // A typed number waits for Go (or Enter). Both change the value through the
+  // same `input` event, so remember whether a step gesture is in progress.
+  const posInput = $("#pos-input");
+  let stepping = false;
+  const stopStepping = () => (stepping = false);
+  posInput.addEventListener("pointerdown", () => (stepping = true));
+  posInput.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowUp" || e.key === "ArrowDown") stepping = true;
+  });
+  window.addEventListener("pointerup", stopStepping);
+  window.addEventListener("pointercancel", stopStepping);
+  posInput.addEventListener("keyup", stopStepping);
+  posInput.addEventListener("blur", stopStepping);
+  posInput.addEventListener("input", () => {
+    if (stepping && posInput.value !== "") goTo(posInput.value);
+  });
+
   document.addEventListener("keydown", (e) => {
     if (S.designing || !S.view || e.altKey || e.ctrlKey || e.metaKey) return;
     const tag = e.target?.tagName;

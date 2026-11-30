@@ -40,7 +40,7 @@ Supported files: `.xlsx`, `.xlsm`, `.xlsb`, `.xls`, `.ods`. The viewer shows the
 - **Open file…**, or drag a file onto the page.
 - Choose a **Sheet** and a **Layout**. The built-in **All columns** layout shows every column, with row 1 as the header.
 - **Filters**: pick a column and a value. Rows must match every filter. Each value list only offers values that still exist under the other filters, with counts. **+ Add filter** adds a filter on any column, including hidden ones; ✕ removes it; **Clear all** resets the values.
-- **◀ Prev / Next ▶**, or type a row number and press **Go** (or Enter). The ← → keys also move between rows, and Home / End jump to the first or last row. The real **Excel row** number is shown on the right.
+- **◀ Prev / Next ▶**, or the ▲▼ arrows on the row number (or ↑ ↓ while it has focus) to move straight to that row. A typed row number waits until you press **Go** (or Enter). The ← → keys also move between rows, and Home / End jump to the first or last row. The real **Excel row** number is shown on the right.
 - **Show other columns** lists the columns the layout hides.
 - The address bar keeps the layout, filters and row, so reloading the page keeps your place while the server is running.
 
