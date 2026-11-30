@@ -116,9 +116,11 @@ input[type="number"] { width: 5.5em; }
 
 /* ---------- record page ---------- */
 .page { max-width: 1100px; margin: 0 auto; padding: 18px 16px 60px; }
+/* 12-column grid: 1/4 = 3, 1/3 = 4, 1/2 = 6, 2/3 = 8, 3/4 = 9, full = 12 */
 .record {
+  container-type: inline-size;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 12px;
 }
 .field {
@@ -128,7 +130,12 @@ input[type="number"] { width: 5.5em; }
   padding: 10px 12px;
   min-width: 0;
 }
-.field.full { grid-column: 1 / -1; }
+.field { grid-column: span 6; }
+.field.span-quarter { grid-column: span 3; }
+.field.span-third { grid-column: span 4; }
+.field.span-two-thirds { grid-column: span 8; }
+.field.span-three-quarters { grid-column: span 9; }
+.field.span-full { grid-column: 1 / -1; }
 .label {
   display: flex; justify-content: space-between; gap: 8px;
   font-size: 12.5px; font-weight: 600; color: var(--muted);
@@ -143,12 +150,27 @@ input[type="number"] { width: 5.5em; }
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   line-height: 1.5;
-  max-height: 30em; /* ~20 lines, then scroll inside the field */
   overflow-y: auto;
 }
+/* Auto: fit the text, up to ~20 lines, then scroll inside the field. */
+.value.h-auto { max-height: 30em; }
+/* Fixed: always N lines tall so fields stay in place from row to row. */
+.value.h-lines { height: calc(var(--lines) * 1.5em); }
+/* One line: cut off with an ellipsis; the full text is in the tooltip. */
+.value.h-one {
+  height: 1.5em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* Unlimited: show everything; the page scrolls instead. */
+.value.h-unlimited { max-height: none; overflow: visible; }
 .value.empty { color: var(--muted); }
-@media (max-width: 720px) {
-  .record { grid-template-columns: 1fr; }
+/* In narrow spaces (small window, designer preview) widen the narrow fields so text stays readable. */
+@container (max-width: 560px) {
+  .field.span-quarter, .field.span-third { grid-column: span 6; }
+  .field.span-two-thirds, .field.span-three-quarters { grid-column: 1 / -1; }
+}
+@container (max-width: 380px) {
+  .field { grid-column: 1 / -1 !important; }
 }
 
 .no-rows { text-align: center; color: var(--muted); padding: 40px 0; }
@@ -249,12 +271,12 @@ table.raw { border-collapse: separate; border-spacing: 0; font-size: 13px; }
 .field-list { list-style: none; margin: 6px 0 0; padding: 0 6px 8px; overflow-y: auto; flex: 1; }
 .field-item {
   display: grid;
-  grid-template-columns: 1.2em 1.2em 2.6em minmax(5em, 1fr) minmax(6em, 1fr) 4.6em 5.2em 3.6em;
+  grid-template-columns: 1.2em 1.2em 2.6em minmax(4.5em, 1fr) minmax(5em, 1fr) 4.4em 6.4em 5.2em 3.6em;
   align-items: center; gap: 6px;
   padding: 4px 6px; border-radius: 6px;
 }
 .field-item:hover { background: var(--bg); }
-.field-item.off .f-header, .field-item.off .f-label, .field-item.off .f-span { opacity: .5; }
+.field-item.off .f-header, .field-item.off .f-label, .field-item.off .f-span, .field-item.off .f-height { opacity: .5; }
 .field-item.dragging { opacity: .4; }
 .field-item.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
 .f-handle { cursor: grab; color: var(--muted); user-select: none; padding: 0 2px; }

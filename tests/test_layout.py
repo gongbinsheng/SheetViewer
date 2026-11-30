@@ -115,3 +115,33 @@ def test_validation():
     with pytest.raises(ValidationError):
         FieldSpec(source="a", letter="1")
     assert FieldSpec(source="a", letter="h").letter == "H"
+
+
+@pytest.mark.parametrize("span", ["quarter", "third", "half", "two-thirds", "three-quarters", "full"])
+def test_span_values(data_sheet, span):
+    layout = Layout(name="x", header_row=4, fields=[FieldSpec(source="Customer", span=span)])
+    assert apply_layout(data_sheet, layout).fields[0].span == span
+
+
+def test_bad_span():
+    with pytest.raises(ValidationError):
+        FieldSpec(source="a", span="tiny")
+
+
+@pytest.mark.parametrize("height", ["auto", "unlimited", 1, 3, 20, 50])
+def test_height_values(data_sheet, height):
+    layout = Layout(name="x", header_row=4, fields=[FieldSpec(source="Notes", height=height)])
+    assert apply_layout(data_sheet, layout).fields[0].height == height
+
+
+@pytest.mark.parametrize("height", [0, 51, "tall", 2.5])
+def test_bad_height(height):
+    with pytest.raises(ValidationError):
+        FieldSpec.model_validate({"source": "a", "height": height})
+
+
+def test_height_defaults_to_auto(data_sheet):
+    # Layouts saved before heights existed have no "height" key.
+    spec = FieldSpec.model_validate({"source": "Notes", "span": "full"})
+    assert spec.height == "auto"
+    assert all(f.height == "auto" for f in apply_layout(data_sheet, default_layout()).fields)

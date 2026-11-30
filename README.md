@@ -47,7 +47,10 @@ Supported files: `.xlsx`, `.xlsm`, `.xlsb`, `.xls`, `.ods`. The viewer shows the
 ### Layout designer (New layout / Edit layout)
 
 1. Click the row that holds the column names. The designer guesses it for a new layout. Adjust "Data starts at row" and "Data ends at the first blank row" if needed. That second option leaves out totals and notes below the data.
-2. Tick the fields to show. Give them labels, reorder them by dragging or with ↑ ↓, and pick **Half** or **Full** width. Tick **Filter** for the columns that should get a filter by default.
+2. Tick the fields to show. Give them labels, reorder them by dragging or with ↑ ↓, and pick a width: **1/4, 1/3, 1/2, 2/3, 3/4** or **Full** of the page row. Fields flow left to right and wrap, so four 1/4 fields share a row, as do a 1/3 and a 2/3 field. Also pick a height:
+   - **Auto**: fits the text, up to about 20 lines, then scrolls inside the field.
+   - **1, 3, 5, 10 or 20 lines**: always that tall, so fields stay in the same place from row to row; longer text scrolls inside. **1 line** cuts text off with "…" and shows the full text on hover.
+   - **Unlimited**: shows all the text; the page scrolls instead. Tick **Filter** for the columns that should get a filter by default.
 3. Check the preview, give the layout a name and **Save**.
 
 Fields are matched by header text, so a layout keeps working when columns move. If a header is missing, the saved column letter is used, with a warning.

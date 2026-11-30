@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -12,12 +12,21 @@ from .reader import Sheet, column_index, column_letter
 ALL_COLUMNS = "All columns"
 LONG_TEXT_CHARS = 60  # in the built-in layout, columns with longer text get the full width
 
+# Field width as a share of the page row.
+Span = Literal["quarter", "third", "half", "two-thirds", "three-quarters", "full"]
+
+# Field height: "auto" fits the text up to ~20 lines then scrolls; a number is a
+# fixed height in lines (longer text scrolls inside); "unlimited" shows all text.
+MAX_LINES = 50
+Height = Literal["auto", "unlimited"] | Annotated[int, Field(ge=1, le=MAX_LINES)]
+
 
 class FieldSpec(BaseModel):
     source: str = Field(description="Header text to look for")
     letter: str | None = Field(default=None, description="Column letter used if the header is not found")
     label: str | None = None
-    span: Literal["half", "full"] = "half"
+    span: Span = "half"
+    height: Height = "auto"
 
     @field_validator("letter")
     @classmethod
@@ -56,7 +65,8 @@ class ResolvedField(BaseModel):
     label: str
     letter: str
     index: int
-    span: Literal["half", "full"]
+    span: Span
+    height: Height = "auto"
 
 
 class ViewResult(BaseModel):
@@ -154,6 +164,7 @@ def apply_layout(sheet: Sheet, layout: Layout) -> ViewResult:
                     letter=letters[idx],
                     index=idx,
                     span=spec.span,
+                    height=spec.height,
                 )
             )
     else:

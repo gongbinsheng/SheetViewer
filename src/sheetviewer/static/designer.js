@@ -2,7 +2,7 @@
 
 import { api } from "./api.js";
 import { $, debounce, el, toast } from "./dom.js";
-import { renderRecord } from "./record.js";
+import { HEIGHT_CHOICES, SPAN_CHOICES, normalizeHeight, renderRecord } from "./record.js";
 
 const RAW_LIMIT = 200;
 
@@ -105,7 +105,7 @@ async function refreshPreview({ fromLayout = null } = {}) {
       if (!f && spec.letter) f = res.fields.find((x) => x.letter === spec.letter);
       if (!f || used.has(f.header)) continue;
       used.add(f.header);
-      items.push(item(f, true, spec.label && spec.label !== f.header ? spec.label : "", spec.span));
+      items.push(item(f, true, spec.label && spec.label !== f.header ? spec.label : "", spec.span, spec.height));
     }
     // A layout with no fields shows every column.
     const showRest = fromLayout.fields.length === 0;
@@ -124,8 +124,8 @@ async function refreshPreview({ fromLayout = null } = {}) {
 
 const refreshPreviewSoon = debounce(() => D && refreshPreview(), 250);
 
-function item(f, show, label, span) {
-  return { header: f.header, letter: f.letter, index: f.index, show, label, span: span || "half" };
+function item(f, show, label, span, height = "auto") {
+  return { header: f.header, letter: f.letter, index: f.index, show, label, span: span || "half", height: normalizeHeight(height) };
 }
 
 function buildLayout(name) {
@@ -140,7 +140,13 @@ function buildLayout(name) {
       .filter((it) => it.show)
       .map((it) => {
         const label = it.label.trim();
-        return { source: it.header, letter: it.letter, label: label && label !== it.header ? label : null, span: it.span };
+        return {
+          source: it.header,
+          letter: it.letter,
+          label: label && label !== it.header ? label : null,
+          span: it.span,
+          height: normalizeHeight(it.height),
+        };
       }),
   };
 }
@@ -212,10 +218,23 @@ function renderFields() {
             renderPreview();
           },
         },
-        el("option", { value: "half", text: "Half" }),
-        el("option", { value: "full", text: "Full" }),
+        SPAN_CHOICES.map(([value, text]) => el("option", { value, text })),
       );
       spanSel.value = it.span;
+      const heightSel = el(
+        "select",
+        {
+          class: "f-height",
+          title: "Height on the page: Auto fits the text (scrolls after ~20 lines), N lines is fixed, Unlimited shows everything",
+          "aria-label": `Height of ${it.header}`,
+          onchange: (e) => {
+            it.height = normalizeHeight(e.target.value);
+            renderPreview();
+          },
+        },
+        HEIGHT_CHOICES.map(([value, text]) => el("option", { value, text })),
+      );
+      heightSel.value = String(it.height);
       const li = el(
         "li",
         {
@@ -243,7 +262,8 @@ function renderFields() {
           type: "text",
           class: "f-label",
           value: it.label,
-          placeholder: "Label (optional)",
+          placeholder: "Label",
+          title: "Label shown on the page (optional)",
           "aria-label": `Label for ${it.header}`,
           oninput: (e) => {
             it.label = e.target.value;
@@ -251,6 +271,7 @@ function renderFields() {
           },
         }),
         spanSel,
+        heightSel,
         el(
           "label",
           { class: "f-filter", title: "Show a filter for this column when the layout opens" },
@@ -344,7 +365,14 @@ function renderPreview() {
   $("#d-pos").textContent = `Row ${D.previewPos} of ${total} · Excel row ${p.row_numbers[D.previewPos - 1]}`;
   const fields = D.items
     .filter((it) => it.show)
-    .map((it) => ({ header: it.header, label: it.label.trim() || it.header, letter: it.letter, index: it.index, span: it.span }));
+    .map((it) => ({
+      header: it.header,
+      label: it.label.trim() || it.header,
+      letter: it.letter,
+      index: it.index,
+      span: it.span,
+      height: it.height,
+    }));
   if (!fields.length) {
     box.replaceChildren(el("p", { class: "no-rows", text: "Tick at least one field to show." }));
     return;
