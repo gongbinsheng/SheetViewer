@@ -1,0 +1,85 @@
+# SheetViewer
+
+A small local tool for reading messy Excel sheets **one row at a time**.
+
+It helps when a sheet is hard to read in Excel because:
+
+- a cell holds a lot of text,
+- there are many columns but you only care about a few,
+- the header is not on row 1 (title rows, notes or blank rows come first).
+
+You build a **layout** once for each kind of sheet: which row is the header, which columns to show, their labels, order and width, and which filters appear. Then you pick that layout whenever you open a file like it.
+
+Everything runs on your own computer. Files are read by a local server at `127.0.0.1` and are never uploaded anywhere else.
+
+## Requirements
+
+- [uv](https://docs.astral.sh/uv/) (it installs a suitable Python for you)
+- A web browser
+
+Works on macOS and Windows (and Linux).
+
+## Run
+
+```bash
+# from the project folder
+uv run sheetviewer                     # opens the browser on an empty page
+uv run sheetviewer path/to/file.xlsx   # opens straight into a file
+```
+
+On Windows, use the same commands in PowerShell or Command Prompt, for example `uv run sheetviewer C:\Users\me\Desktop\report.xlsx`.
+
+Options: `--port 9000` picks a port (the default is 8765, or a free port if 8765 is busy), and `--no-browser` stops it from opening a browser window. Press Ctrl+C in the terminal to stop the server.
+
+Supported files: `.xlsx`, `.xlsm`, `.xlsb`, `.xls`, `.ods`. The viewer shows the cached values of formulas.
+
+## Using it
+
+### Viewer
+
+- **Open file…**, or drag a file onto the page.
+- Choose a **Sheet** and a **Layout**. The built-in **All columns** layout shows every column, with row 1 as the header.
+- **Filters**: pick a column and a value. Rows must match every filter. Each value list only offers values that still exist under the other filters, with counts. **+ Add filter** adds a filter on any column, including hidden ones; ✕ removes it; **Clear all** resets the values.
+- **◀ Prev / Next ▶**, or type a row number and press **Go** (or Enter). The ← → keys also move between rows, and Home / End jump to the first or last row. The real **Excel row** number is shown on the right.
+- **Show other columns** lists the columns the layout hides.
+- The address bar keeps the layout, filters and row, so reloading the page keeps your place while the server is running.
+
+### Layout designer (New layout / Edit layout)
+
+1. Click the row that holds the column names. The designer guesses it for a new layout. Adjust "Data starts at row" and "Data ends at the first blank row" if needed. That second option leaves out totals and notes below the data.
+2. Tick the fields to show. Give them labels, reorder them by dragging or with ↑ ↓, and pick **Half** or **Full** width. Tick **Filter** for the columns that should get a filter by default.
+3. Check the preview, give the layout a name and **Save**.
+
+Fields are matched by header text, so a layout keeps working when columns move. If a header is missing, the saved column letter is used, with a warning.
+
+## Where layouts are stored
+
+Each layout is a JSON file you can back up or edit by hand:
+
+- macOS: `~/Library/Application Support/SheetViewer/layouts/`
+- Windows: `%LOCALAPPDATA%\SheetViewer\layouts\`
+- Linux: `~/.local/share/SheetViewer/layouts/`
+
+Set the `SHEETVIEWER_HOME` environment variable to use a different folder.
+
+## Development
+
+```bash
+uv run pytest                                  # Python tests
+node --test "src/sheetviewer/static/*.test.js" # filter/navigation logic tests
+uv run python tests/make_fixtures.py           # writes demo files to tests/fixtures/
+uv run sheetviewer tests/fixtures/messy.xlsx
+```
+
+Layout of the code:
+
+- `src/sheetviewer/reader.py`: reads workbooks (python-calamine)
+- `layout.py`: the layout model; applies a layout to a sheet
+- `store.py`: layout JSON files
+- `app.py`: FastAPI routes
+- `cli.py`: the `sheetviewer` command
+- `static/`: the page (plain HTML/CSS/JS, no build step). `navigator.js` holds the pure filter and navigation logic.
+
+## License
+
+AGPL-3.0-or-later. See [LICENSE](LICENSE).

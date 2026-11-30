@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>SheetViewer</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='1' width='14' height='14' rx='3' fill='%232f6fdb'/%3E%3Crect x='4' y='4' width='8' height='2' fill='white'/%3E%3Crect x='4' y='7.5' width='8' height='1.5' fill='white' opacity='.7'/%3E%3Crect x='4' y='10.5' width='5' height='1.5' fill='white' opacity='.7'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/style.css">
+  <script type="module" src="/static/viewer.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">SheetViewer</div>
+    <button id="open-btn" type="button">Open file…</button>
+    <input id="file-input" type="file" accept=".xlsx,.xlsm,.xlsb,.xls,.ods" hidden>
+    <span id="file-name" class="file-name"></span>
+    <label class="pick">Sheet <select id="sheet-select" disabled></select></label>
+    <label class="pick">Layout <select id="layout-select"></select></label>
+    <button id="edit-layout-btn" type="button" disabled>Edit layout</button>
+    <button id="new-layout-btn" type="button" disabled>New layout</button>
+  </header>
+
+  <div id="viewer">
+    <nav class="navbar" id="navbar" hidden>
+      <div class="filter-row">
+        <span class="nav-label">Filters</span>
+        <div id="filters" class="filters"></div>
+        <button id="add-filter" type="button" class="ghost">+ Add filter</button>
+        <button id="clear-filters" type="button" class="ghost">Clear all</button>
+      </div>
+      <form id="pager" class="pager" autocomplete="off" novalidate>
+        <button id="prev" type="button" title="Previous row (←)">◀ Prev</button>
+        <input id="pos-input" type="number" min="1" inputmode="numeric" aria-label="Row number">
+        <span id="pos-total" class="pos-total">of 0</span>
+        <button id="next" type="button" title="Next row (→)">Next ▶</button>
+        <button id="go" type="submit">Go</button>
+        <span id="excel-row" class="excel-row"></span>
+      </form>
+    </nav>
+
+    <ul id="warnings" class="warnings" hidden></ul>
+
+    <main class="page">
+      <div id="record" class="record"></div>
+      <p id="no-rows" class="no-rows" hidden></p>
+      <details id="others" class="others" hidden>
+        <summary id="others-summary">Show other columns</summary>
+        <div id="others-body" class="others-body"></div>
+      </details>
+    </main>
+
+    <div id="empty" class="empty-state">
+      <div class="empty-box">
+        <h1>Open an Excel file</h1>
+        <p>Drop a file anywhere on this page, or use <strong>Open file…</strong>.</p>
+        <p class="muted">.xlsx · .xlsm · .xlsb · .xls · .ods — files are read on this computer only.</p>
+      </div>
+    </div>
+  </div>
+
+  <section id="designer" class="designer" hidden>
+    <header class="designer-head">
+      <h2 id="d-title">New layout</h2>
+      <label class="pick">Name <input id="d-name" type="text" maxlength="120" placeholder="e.g. Weekly Sales"></label>
+      <div class="spacer"></div>
+      <div id="d-confirm" class="confirm" hidden>
+        <span id="d-confirm-text"></span>
+        <button id="d-confirm-yes" type="button" class="danger"></button>
+        <button id="d-confirm-no" type="button">Cancel</button>
+      </div>
+      <button id="d-delete" type="button" class="danger ghost" hidden>Delete</button>
+      <button id="d-cancel" type="button">Cancel</button>
+      <button id="d-save" type="button" class="primary">Save</button>
+    </header>
+
+    <div class="designer-body">
+      <section class="pane raw-pane">
+        <div class="pane-head">
+          <h3>1. Click the header row</h3>
+          <label>Header row <input id="d-header-row" type="number" min="1"></label>
+          <label>Data starts at row <input id="d-data-start" type="number" min="1"></label>
+          <label class="check"><input id="d-stop-blank" type="checkbox"> Data ends at the first blank row</label>
+          <span id="d-raw-note" class="muted"></span>
+        </div>
+        <div class="raw-scroll"><table id="d-raw" class="raw"></table></div>
+      </section>
+
+      <section class="pane fields-pane">
+        <div class="pane-head">
+          <h3>2. Choose fields</h3>
+          <input id="d-field-search" type="search" placeholder="Find column…">
+          <button id="d-all" type="button" class="ghost">All</button>
+          <button id="d-none" type="button" class="ghost">None</button>
+          <span id="d-count" class="muted"></span>
+        </div>
+        <p class="hint muted">Tick fields to show. Drag (or ↑ ↓) to reorder. “Filter” adds a filter on the page by default.</p>
+        <ol id="d-fields" class="field-list"></ol>
+      </section>
+
+      <section class="pane preview-pane">
+        <div class="pane-head">
+          <h3>3. Preview</h3>
+          <button id="d-prev" type="button">◀</button>
+          <span id="d-pos" class="muted"></span>
+          <button id="d-next" type="button">▶</button>
+        </div>
+        <ul id="d-warnings" class="warnings" hidden></ul>
+        <div id="d-preview" class="record"></div>
+      </section>
+    </div>
+  </section>
+
+  <div id="drop-overlay" class="drop-overlay" hidden><div>Drop to open</div></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
