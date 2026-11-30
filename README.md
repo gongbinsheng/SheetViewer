@@ -23,13 +23,15 @@ Works on macOS and Windows (and Linux).
 
 ```bash
 # from the project folder
-uv run sheetviewer                     # opens the browser on an empty page
-uv run sheetviewer path/to/file.xlsx   # opens straight into a file
+uv run sheetviewer                     # starts the server; open the printed address in a browser
+uv run sheetviewer path/to/file.xlsx   # starts with that file already loaded
+uv run sheetviewer --browser           # also opens the app in your default browser
+uv run sheetviewer --browser firefox   # ...or in a particular one: safari, firefox, chrome, edge
 ```
 
 On Windows, use the same commands in PowerShell or Command Prompt, for example `uv run sheetviewer C:\Users\me\Desktop\report.xlsx`.
 
-Options: `--port 9000` picks a port (the default is 8765, or a free port if 8765 is busy), and `--no-browser` stops it from opening a browser window. Press Ctrl+C in the terminal to stop the server.
+Options: `--port 9000` uses a different port (the default is 6789, or a free port if 6789 is busy), and `--browser [BROWSER]` opens the app in a browser automatically: your default browser, or `safari`, `firefox`, `chrome` or `edge` (Safari is macOS only). If that browser can't be found, it says so and the server keeps running. Without `--browser`, go to the address it prints (http://127.0.0.1:6789/ by default). Press Ctrl+C in the terminal to stop the server.
 
 Supported files: `.xlsx`, `.xlsm`, `.xlsb`, `.xls`, `.ods`. The viewer shows the cached values of formulas.
 

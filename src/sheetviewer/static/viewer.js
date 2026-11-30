@@ -441,29 +441,43 @@ function wire() {
     e.preventDefault();
   });
 
-  // Drag and drop a file anywhere.
-  let depth = 0;
+  // Drag and drop a file anywhere. Once a file is dragged over the window, the
+  // full-page overlay takes pointer events, so it is the drop target wherever
+  // the file is released, and leaving the overlay means leaving the window.
   const overlay = $("#drop-overlay");
-  const hasFiles = (e) => [...(e.dataTransfer?.types ?? [])].includes("Files");
-  window.addEventListener("dragenter", (e) => {
-    if (S.designing || !hasFiles(e)) return;
-    depth++;
-    overlay.hidden = false;
-  });
-  window.addEventListener("dragleave", () => {
-    if (--depth <= 0) {
-      depth = 0;
-      overlay.hidden = true;
+  const hasFiles = (e) => {
+    const dt = e.dataTransfer;
+    if (!dt) return false;
+    if ([...dt.types].includes("Files")) return true;
+    return [...(dt.items ?? [])].some((item) => item.kind === "file");
+  };
+  // Browsers send dragover continuously while a drag is over the page, so if
+  // they stop (drag cancelled without a dragleave), hide the overlay anyway.
+  let overlayTimer = 0;
+  const hideOverlay = () => {
+    clearTimeout(overlayTimer);
+    overlay.hidden = true;
+  };
+  const acceptFileDrag = (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    if (S.designing) {
+      e.dataTransfer.dropEffect = "none";
+      return;
     }
-  });
-  window.addEventListener("dragover", (e) => {
-    if (hasFiles(e)) e.preventDefault();
-  });
+    e.dataTransfer.dropEffect = "copy";
+    overlay.hidden = false;
+    clearTimeout(overlayTimer);
+    overlayTimer = setTimeout(hideOverlay, 500);
+  };
+  window.addEventListener("dragenter", acceptFileDrag);
+  window.addEventListener("dragover", acceptFileDrag);
+  overlay.addEventListener("dragleave", hideOverlay);
+  window.addEventListener("dragend", hideOverlay);
   window.addEventListener("drop", (e) => {
     if (!hasFiles(e)) return;
     e.preventDefault();
-    depth = 0;
-    overlay.hidden = true;
+    hideOverlay();
     if (S.designing) return;
     const file = e.dataTransfer.files?.[0];
     if (file) openLocalFile(file);

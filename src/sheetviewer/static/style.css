@@ -199,8 +199,9 @@ input[type="number"] { width: 5.5em; }
   background: color-mix(in srgb, var(--accent) 18%, transparent);
   border: 4px dashed var(--accent);
   font-size: 26px; font-weight: 700; color: var(--accent);
-  pointer-events: none;
+  pointer-events: auto;
 }
+.drop-overlay > * { pointer-events: none; }
 
 .toast {
   position: fixed; left: 50%; bottom: 20px; transform: translate(-50%, 20px);
