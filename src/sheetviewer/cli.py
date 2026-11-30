@@ -20,10 +20,10 @@ DEFAULT_PORT = 6789
 
 BROWSERS = ("default", "safari", "firefox", "chrome", "edge")
 
-# macOS application names, for `open -a`.
-_MAC_APPS = {"safari": "Safari", "firefox": "Firefox", "chrome": "Google Chrome", "edge": "Microsoft Edge"}
-# Windows names that `start` can find through the App Paths registry.
-_WIN_EXES = {"firefox": "firefox", "chrome": "chrome", "edge": "msedge"}
+# Display names; on macOS these are also the application names for `open -a`.
+_NAMES = {"safari": "Safari", "firefox": "Firefox", "chrome": "Google Chrome", "edge": "Microsoft Edge"}
+# Windows programs that `start` finds through the App Paths registry.
+_WIN_EXES = {"firefox": "firefox.exe", "chrome": "chrome.exe", "edge": "msedge.exe"}
 # Linux executables to look for on PATH, in order.
 _LINUX_EXES = {
     "firefox": ("firefox",),
@@ -36,38 +36,67 @@ class BrowserUnavailable(Exception):
     pass
 
 
+def _win_app_installed(exe: str) -> bool:
+    """Whether Windows has `exe` registered under App Paths (how `start` finds browsers)."""
+    import winreg
+
+    key = rf"Software\Microsoft\Windows\CurrentVersion\App Paths\{exe}"
+    for root in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        try:
+            winreg.CloseKey(winreg.OpenKey(root, key))
+            return True
+        except OSError:
+            continue
+    return False
+
+
 def browser_command(
     browser: str,
     url: str,
-    platform: str = sys.platform,
+    platform: str | None = None,
     which: Callable[[str], str | None] = shutil.which,
+    win_installed: Callable[[str], bool] | None = None,
 ) -> list[str]:
-    """The command that opens `url` in a named browser (not "default")."""
+    """The command that opens `url` in a named browser (not "default").
+
+    Raises BrowserUnavailable when the browser is known not to be installed.
+    """
+    platform = platform or sys.platform
     if platform == "darwin":
-        return ["open", "-a", _MAC_APPS[browser], url]
+        return ["open", "-a", _NAMES[browser], url]
     if platform.startswith("win"):
-        if browser not in _WIN_EXES:
-            raise BrowserUnavailable(f"{browser} is not available on Windows")
-        return ["cmd", "/c", "start", "", _WIN_EXES[browser], url]
+        exe = _WIN_EXES.get(browser)
+        if exe is None or not (win_installed or _win_app_installed)(exe):
+            raise BrowserUnavailable(browser)
+        return ["cmd", "/c", "start", "", exe, url]
     for exe in _LINUX_EXES.get(browser, ()):
         found = which(exe)
         if found:
             return [found, url]
-    raise BrowserUnavailable(f"could not find {browser} on this computer")
+    raise BrowserUnavailable(browser)
 
 
-def open_browser(url: str, browser: str) -> None:
-    """Open `url`; on failure, say so and leave the server running."""
+def open_browser(
+    url: str,
+    browser: str,
+    run: Callable[..., subprocess.CompletedProcess] = subprocess.run,
+    open_default: Callable[[str], bool] = webbrowser.open,
+) -> None:
+    """Open `url` in `browser`, falling back to the default browser if that one
+    isn't installed. If nothing opens, say so and leave the server running."""
+    if browser != "default":
+        try:
+            if run(browser_command(browser, url), capture_output=True, text=True).returncode == 0:
+                return
+        except (BrowserUnavailable, OSError):
+            pass
+        print(f"sheetviewer: {_NAMES[browser]} not found; opening your default browser instead.", file=sys.stderr)
     try:
-        if browser == "default":
-            if not webbrowser.open(url):
-                raise BrowserUnavailable("could not find a web browser")
-            return
-        result = subprocess.run(browser_command(browser, url), capture_output=True, text=True)
-        if result.returncode != 0:
-            raise BrowserUnavailable(result.stderr.strip() or f"could not open {browser}")
-    except (BrowserUnavailable, OSError) as exc:
-        print(f"sheetviewer: {exc}. Open {url} in a browser yourself.", file=sys.stderr)
+        opened = open_default(url)
+    except Exception:  # webbrowser can raise on odd setups
+        opened = False
+    if not opened:
+        print(f"sheetviewer: could not open a web browser. Open {url} yourself.", file=sys.stderr)
 
 
 def _port_free(port: int) -> bool:

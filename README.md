@@ -31,7 +31,7 @@ uv run sheetviewer --browser firefox   # ...or in a particular one: safari, fire
 
 On Windows, use the same commands in PowerShell or Command Prompt, for example `uv run sheetviewer C:\Users\me\Desktop\report.xlsx`.
 
-Options: `--port 9000` uses a different port (the default is 6789, or a free port if 6789 is busy), and `--browser [BROWSER]` opens the app in a browser automatically: your default browser, or `safari`, `firefox`, `chrome` or `edge` (Safari is macOS only). If that browser can't be found, it says so and the server keeps running. Without `--browser`, go to the address it prints (http://127.0.0.1:6789/ by default). Press Ctrl+C in the terminal to stop the server.
+Options: `--port 9000` uses a different port (the default is 6789, or a free port if 6789 is busy), and `--browser [BROWSER]` opens the app in a browser automatically: your default browser, or `safari`, `firefox`, `chrome` or `edge` (Safari is macOS only). If that browser isn't installed, it opens your default browser instead. Without `--browser`, go to the address it prints (http://127.0.0.1:6789/ by default). Press Ctrl+C in the terminal to stop the server.
 
 Supported files: `.xlsx`, `.xlsm`, `.xlsb`, `.xls`, `.ods`. The viewer shows the cached values of formulas.
 

@@ -1,6 +1,6 @@
 [project]
 name = "sheetviewer"
-version = "0.3.0"
+version = "0.3.1"
 description = "View messy Excel sheets one row at a time, with saved layouts."
 readme = "README.md"
 license = "AGPL-3.0-or-later"
