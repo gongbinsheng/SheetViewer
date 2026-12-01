@@ -1,8 +1,10 @@
 // Keyword highlighting: pure functions, no DOM, so they can be tested with `node --test`.
 //
-// A keyword is { text, color }. Matching is case-insensitive and on whole words:
-// "pay" matches "Pay." but not "payment". Spaces inside a keyword match any run
-// of whitespace, so "late fee" also matches "Late  Fee" or a line break.
+// A keyword is { text, color }. Matching is case-insensitive and partial: a
+// keyword matches anywhere inside a word, and the whole word is highlighted,
+// so "confus" marks "Confusion" and "confusing". A hyphen between letters joins
+// a word, so "alike" marks all of "look-alike". Spaces inside a keyword match
+// any run of whitespace, so "late fee" also matches "Late  Fee" or a line break.
 
 /** Light backgrounds that stay readable with dark text, in light and dark themes. */
 export const PALETTE = [
@@ -41,34 +43,53 @@ export function splitKeywordInput(text) {
 
 const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+const WORD_CHAR = /[\p{L}\p{N}_]/u;
+const HYPHEN = /[-\u2010\u2011]/u; // hyphen-minus, hyphen, non-breaking hyphen
+
 /**
  * Compile keywords into a matcher, or null when there is nothing to match.
- * Longer keywords come first, so "late fee" wins over "late".
+ * Each keyword is a capture group, longest first, so "late fee" wins over "late".
  */
 export function buildMatcher(keywords) {
-  const colors = new Map();
+  const byKey = new Map();
   for (const kw of keywords ?? []) {
     const key = keywordKey(kw.text ?? "");
-    if (key && !colors.has(key)) colors.set(key, kw.color);
+    if (key && !byKey.has(key)) byKey.set(key, kw.color);
   }
-  if (colors.size === 0) return null;
-  const alternatives = [...colors.keys()]
-    .sort((a, b) => b.length - a.length)
-    .map((key) => key.split(" ").map(escapeRegExp).join("\\s+"));
-  const regex = new RegExp(`(?<![\\p{L}\\p{N}_])(?:${alternatives.join("|")})(?![\\p{L}\\p{N}_])`, "giu");
-  return { regex, colors };
+  if (byKey.size === 0) return null;
+  const keys = [...byKey.keys()].sort((a, b) => b.length - a.length);
+  const groups = keys.map((key) => `(${key.split(" ").map(escapeRegExp).join("\\s+")})`);
+  const regex = new RegExp(groups.join("|"), "giu");
+  return { regex, colors: keys.map((key) => byKey.get(key)) };
 }
 
-/** Cut `text` into [{text, color}] pieces; color is null for unmatched text. */
+/**
+ * Cut `text` into [{text, color}] pieces; color is null for unmatched text.
+ * A keyword found inside a word highlights the whole word, hyphenated parts included.
+ */
 export function splitHighlights(text, matcher) {
   const value = String(text ?? "");
   if (!matcher || !value) return [{ text: value, color: null }];
+  const isLetter = (i) => i >= 0 && i < value.length && WORD_CHAR.test(value[i]);
+  // Part of the word: a letter, or a hyphen with letters on both sides.
+  const isWord = (i) => isLetter(i) || (HYPHEN.test(value[i] ?? "") && isLetter(i - 1) && isLetter(i + 1));
+  const regex = new RegExp(matcher.regex.source, matcher.regex.flags); // own lastIndex
   const out = [];
   let last = 0;
-  for (const m of value.matchAll(matcher.regex)) {
-    if (m.index > last) out.push({ text: value.slice(last, m.index), color: null });
-    out.push({ text: m[0], color: matcher.colors.get(keywordKey(m[0])) ?? null });
-    last = m.index + m[0].length;
+  let m;
+  while ((m = regex.exec(value)) !== null) {
+    if (!m[0]) {
+      regex.lastIndex++; // defensive: never loop on an empty match
+      continue;
+    }
+    let start = m.index;
+    let end = start + m[0].length;
+    while (start > last && isWord(start - 1)) start--;
+    while (isWord(end)) end++;
+    if (start > last) out.push({ text: value.slice(last, start), color: null });
+    const group = m.findIndex((g, i) => i > 0 && g !== undefined);
+    out.push({ text: value.slice(start, end), color: matcher.colors[group - 1] ?? null });
+    last = regex.lastIndex = end;
   }
   if (last < value.length) out.push({ text: value.slice(last), color: null });
   return out.length ? out : [{ text: value, color: null }];

@@ -9,8 +9,30 @@ const marked = (text, keywords) =>
     .filter((p) => p.color)
     .map((p) => p.text);
 
-test("whole words only", () => {
-  assert.deepEqual(marked("Pay now. payment repay Pay.", [kw("pay")]), ["Pay", "Pay"]);
+test("partial matches highlight the whole word", () => {
+  assert.deepEqual(marked("Confusion, confusing; confused. unconfused", [kw("confus")]), [
+    "Confusion",
+    "confusing",
+    "confused",
+    "unconfused",
+  ]);
+  assert.deepEqual(marked("Pay now. payment repay Pay.", [kw("pay")]), ["Pay", "payment", "repay", "Pay"]);
+});
+
+test("hyphenated words are highlighted whole", () => {
+  assert.deepEqual(marked("a look-alike and a sound\u2011alike", [kw("alike")]), ["look-alike", "sound\u2011alike"]);
+  assert.deepEqual(marked("follow-up-email", [kw("up")]), ["follow-up-email"]);
+  // a hyphen without letters on both sides is not part of the word
+  assert.deepEqual(marked("alike - else, -alike-", [kw("alike")]), ["alike", "alike"]);
+});
+
+test("unrelated words stay plain", () => {
+  const parts = splitHighlights("a confusing case", buildMatcher([kw("confus")]));
+  assert.deepEqual(parts, [
+    { text: "a ", color: null },
+    { text: "confusing", color: "#ffe066" },
+    { text: " case", color: null },
+  ]);
 });
 
 test("any case", () => {
@@ -18,24 +40,30 @@ test("any case", () => {
 });
 
 test("phrases match across extra spaces and line breaks", () => {
-  assert.deepEqual(marked("a Late  Fee and late\nfee", [kw("late fee")]), ["Late  Fee", "late\nfee"]);
+  assert.deepEqual(marked("a Late  Fee and late\nfees", [kw("late fee")]), ["Late  Fee", "late\nfees"]);
 });
 
 test("longest keyword wins", () => {
-  const parts = splitHighlights("late fee, late", buildMatcher([kw("late", "#a5d8ff"), kw("late fee", "#b2f2bb")]));
+  const parts = splitHighlights("late fee, lately", buildMatcher([kw("late", "#a5d8ff"), kw("late fee", "#b2f2bb")]));
   assert.deepEqual(parts, [
     { text: "late fee", color: "#b2f2bb" },
     { text: ", ", color: null },
-    { text: "late", color: "#a5d8ff" },
+    { text: "lately", color: "#a5d8ff" },
   ]);
+});
+
+test("the first keyword in a word sets its color", () => {
+  const parts = splitHighlights("payconfusion", buildMatcher([kw("confus", "#a5d8ff"), kw("pay", "#b2f2bb")]));
+  assert.deepEqual(parts, [{ text: "payconfusion", color: "#b2f2bb" }]);
 });
 
 test("regex characters are literal", () => {
   assert.deepEqual(marked("C++ and C# and aXb and a.b", [kw("C++"), kw("a.b")]), ["C++", "a.b"]);
+  assert.deepEqual(marked("cost (USD) here", [kw("(usd)")]), ["(USD)"]);
 });
 
-test("word edges work for non-ASCII letters", () => {
-  assert.deepEqual(marked("café cafés Café", [kw("café")]), ["café", "Café"]);
+test("whole words are found for non-ASCII letters", () => {
+  assert.deepEqual(marked("café cafés Café l'été", [kw("café"), kw("ét")]), ["café", "cafés", "Café", "été"]);
 });
 
 test("each keyword keeps its color", () => {

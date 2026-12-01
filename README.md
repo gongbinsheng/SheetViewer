@@ -64,7 +64,7 @@ In the designer, the **Highlight keywords** box holds a list of words or phrases
 
 Tick **Highlight** on the columns to search. In those columns every match is marked with its keyword's color, both on the page and under **Show other columns**. The viewer shows the keywords and their colors under the filters.
 
-Matching ignores case and looks for whole words: `pay` matches "Pay" and "pay." but not "payment". A phrase like `late fee` also matches "Late  Fee" or a line break between the words. When keywords overlap, the longer one wins.
+Matching ignores case and counts partial matches: a keyword can be any part of a word, and the whole word is highlighted. So `confus` marks "Confusion", "confusing" and "unconfused", and `pay` marks "Pay" and "payment". Hyphenated words count as one word, so `alike` marks all of "look-alike" and "sound-alike". A phrase like `late fee` also matches "Late  Fee" or a line break between the words. When keywords overlap, the longer one wins.
 
 ## Where layouts are stored
 

@@ -429,7 +429,7 @@ function removeKeyword(i) {
 
 function renderKeywordHint() {
   const hint = $("#d-kw-hint");
-  if (!D.keywords.length) hint.textContent = "Add words or phrases to highlight. Matches whole words, any case.";
+  if (!D.keywords.length) hint.textContent = "Add words or phrases to highlight. Matches part of a word too (“confus” → confusion), any case.";
   else if (!D.highlightColumns.length) hint.textContent = "Tick “Highlight” on the columns to search.";
   else hint.textContent = `Searching ${D.highlightColumns.length} column${D.highlightColumns.length > 1 ? "s" : ""}.`;
 }
