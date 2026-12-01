@@ -2,6 +2,7 @@
 
 import { api } from "./api.js";
 import { $, debounce, el, toast } from "./dom.js";
+import { buildMatcher, keywordKey, nextColor, splitKeywordInput } from "./highlight.js";
 import { HEIGHT_CHOICES, SPAN_CHOICES, normalizeHeight, renderRecord } from "./record.js";
 
 const RAW_LIMIT = 200;
@@ -36,6 +37,8 @@ export async function openDesigner({ file, sheet, layout, onDone }) {
     stopBlank: layout?.stop_at_blank_row ?? true,
     items: [],
     filterColumns: [],
+    highlightColumns: [],
+    keywords: (layout?.keywords ?? []).map((k) => ({ text: k.text, color: k.color })),
     preview: null,
     previewPos: 1,
     dragIndex: null,
@@ -45,6 +48,8 @@ export async function openDesigner({ file, sheet, layout, onDone }) {
   $("#d-name").value = layout?.name ?? "";
   $("#d-delete").hidden = !layout;
   $("#d-field-search").value = "";
+  $("#d-kw-input").value = "";
+  renderKeywords();
   hideConfirm();
   $("#d-raw").replaceChildren();
   $("#d-fields").replaceChildren();
@@ -112,12 +117,15 @@ async function refreshPreview({ fromLayout = null } = {}) {
     for (const f of res.fields) if (!used.has(f.header)) items.push(item(f, showRest, "", f.span));
     D.items = items;
     D.filterColumns = fromLayout.filter_columns.filter((c) => res.headers.includes(c));
+    D.highlightColumns = (fromLayout.highlight_columns ?? []).filter((c) => res.headers.includes(c));
   } else if (!sameHeaders) {
     D.items = res.fields.map((f) => item(f, true, "", f.span));
     D.filterColumns = D.filterColumns.filter((c) => res.headers.includes(c));
+    D.highlightColumns = D.highlightColumns.filter((c) => res.headers.includes(c));
   }
   D.previewPos = 1;
   updateRawClasses();
+  renderKeywordHint();
   renderFields();
   renderPreview();
 }
@@ -136,6 +144,8 @@ function buildLayout(name) {
     data_start_row: D.dataStart,
     stop_at_blank_row: D.stopBlank,
     filter_columns: D.filterColumns,
+    highlight_columns: D.highlightColumns,
+    keywords: D.keywords.map((k) => ({ text: k.text.trim(), color: k.color })).filter((k) => k.text),
     fields: D.items
       .filter((it) => it.show)
       .map((it) => {
@@ -208,6 +218,7 @@ function renderFields() {
   list.replaceChildren(
     ...D.items.map((it, i) => {
       const filterOn = D.filterColumns.includes(it.header);
+      const highlightOn = D.highlightColumns.includes(it.header);
       const spanSel = el(
         "select",
         {
@@ -273,10 +284,25 @@ function renderFields() {
         spanSel,
         heightSel,
         el(
-          "label",
-          { class: "f-filter", title: "Show a filter for this column when the layout opens" },
-          el("input", { type: "checkbox", checked: filterOn, onchange: (e) => toggleFilter(it.header, e.target.checked) }),
-          filterOn ? `Filter ${D.filterColumns.indexOf(it.header) + 1}` : "Filter",
+          "span",
+          { class: "f-ticks" },
+          el(
+            "label",
+            { class: `f-filter${filterOn ? " on" : ""}`, title: "Show a filter for this column when the layout opens" },
+            el("input", { type: "checkbox", checked: filterOn, onchange: (e) => toggleFilter(it.header, e.target.checked) }),
+            filterOn ? `Filter ${D.filterColumns.indexOf(it.header) + 1}` : "Filter",
+          ),
+          el(
+            "label",
+            { class: `f-hl${highlightOn ? " on" : ""}`, title: "Highlight keywords in this column" },
+            el("input", {
+              type: "checkbox",
+              checked: highlightOn,
+              "aria-label": `Highlight keywords in ${it.header}`,
+              onchange: (e) => toggleHighlight(it.header, e.target.checked),
+            }),
+            "Highlight",
+          ),
         ),
         el(
           "span",
@@ -329,6 +355,85 @@ function toggleFilter(header, on) {
   renderFields();
 }
 
+function toggleHighlight(header, on) {
+  D.highlightColumns = D.highlightColumns.filter((c) => c !== header);
+  if (on) D.highlightColumns.push(header);
+  renderFields();
+  renderKeywordHint();
+  renderPreview();
+}
+
+// ---------------------------------------------------------------- keywords
+
+/** Add keywords from typed or pasted text (comma or line separated); skip blanks and repeats. */
+function addKeywords(text) {
+  const have = new Set(D.keywords.map((k) => keywordKey(k.text)));
+  let added = 0;
+  for (const word of splitKeywordInput(text)) {
+    const key = keywordKey(word);
+    if (have.has(key)) continue;
+    have.add(key);
+    D.keywords.push({ text: word, color: nextColor(D.keywords.map((k) => k.color)) });
+    added++;
+  }
+  if (added) {
+    renderKeywords();
+    renderPreview();
+  }
+}
+
+function renderKeywords() {
+  $("#d-kw-count").textContent = D.keywords.length ? `(${D.keywords.length})` : "";
+  $("#d-kw-list").replaceChildren(
+    ...D.keywords.map((k, i) => {
+      const chip = el(
+        "li",
+        { class: "kw-item", style: `--kw: ${k.color}` },
+        el("input", {
+          type: "color",
+          value: k.color,
+          title: "Highlight color",
+          "aria-label": `Color for ${k.text}`,
+          oninput: (e) => {
+            k.color = e.target.value;
+            chip.style.setProperty("--kw", k.color);
+            renderPreview();
+          },
+        }),
+        el("input", {
+          type: "text",
+          value: k.text,
+          maxlength: "200",
+          "aria-label": "Keyword",
+          oninput: (e) => {
+            k.text = e.target.value;
+            renderPreview();
+          },
+          onchange: (e) => {
+            if (!e.target.value.trim()) removeKeyword(i);
+          },
+        }),
+        el("button", { type: "button", title: "Remove keyword", text: "✕", onclick: () => removeKeyword(i) }),
+      );
+      return chip;
+    }),
+  );
+  renderKeywordHint();
+}
+
+function removeKeyword(i) {
+  D.keywords.splice(i, 1);
+  renderKeywords();
+  renderPreview();
+}
+
+function renderKeywordHint() {
+  const hint = $("#d-kw-hint");
+  if (!D.keywords.length) hint.textContent = "Add words or phrases to highlight. Matches whole words, any case.";
+  else if (!D.highlightColumns.length) hint.textContent = "Tick “Highlight” on the columns to search.";
+  else hint.textContent = `Searching ${D.highlightColumns.length} column${D.highlightColumns.length > 1 ? "s" : ""}.`;
+}
+
 function updateCount() {
   const shown = D.items.filter((it) => it.show).length;
   $("#d-count").textContent = `${shown} of ${D.items.length} shown`;
@@ -377,7 +482,9 @@ function renderPreview() {
     box.replaceChildren(el("p", { class: "no-rows", text: "Tick at least one field to show." }));
     return;
   }
-  renderRecord(box, fields, p.rows[D.previewPos - 1]);
+  const matcher = buildMatcher(D.keywords);
+  const hl = matcher && D.highlightColumns.length ? { columns: new Set(D.highlightColumns), matcher } : null;
+  renderRecord(box, fields, p.rows[D.previewPos - 1], hl);
 }
 
 // ---------------------------------------------------------------- save / delete
@@ -480,6 +587,26 @@ function wire() {
   $("#d-delete").addEventListener("click", () => D && askDelete());
   $("#d-cancel").addEventListener("click", () => D && finish(null));
   $("#d-confirm-no").addEventListener("click", hideConfirm);
+  const kwInput = $("#d-kw-input");
+  const addFromInput = () => {
+    if (!D) return;
+    addKeywords(kwInput.value);
+    kwInput.value = "";
+  };
+  kwInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      addFromInput();
+    }
+  });
+  // A one-line input drops line breaks, so split pasted lists here.
+  kwInput.addEventListener("paste", (e) => {
+    const text = e.clipboardData?.getData("text") ?? "";
+    if (!D || !/[,\n\r]/.test(text)) return;
+    e.preventDefault();
+    addKeywords(text);
+  });
+  $("#d-kw-add").addEventListener("click", addFromInput);
   $("#d-name").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && D) save();
   });

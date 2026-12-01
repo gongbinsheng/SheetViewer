@@ -37,6 +37,30 @@ class FieldSpec(BaseModel):
         return v.upper()
 
 
+MAX_KEYWORDS = 200
+_HEX_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+class Keyword(BaseModel):
+    text: str = Field(min_length=1, max_length=200)
+    color: str = Field(description="Background color, #rrggbb")
+
+    @field_validator("text")
+    @classmethod
+    def _strip_text(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("Keyword cannot be blank")
+        return v
+
+    @field_validator("color")
+    @classmethod
+    def _check_color(cls, v: str) -> str:
+        if not _HEX_COLOR.match(v):
+            raise ValueError("Color must look like #ffcc00")
+        return v.lower()
+
+
 class Layout(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     sheet: str | None = None
@@ -45,6 +69,20 @@ class Layout(BaseModel):
     stop_at_blank_row: bool = True
     filter_columns: list[str] = Field(default_factory=list)
     fields: list[FieldSpec] = Field(default_factory=list, description="Empty means every column")
+    highlight_columns: list[str] = Field(default_factory=list, description="Columns searched for keywords")
+    keywords: list[Keyword] = Field(default_factory=list, max_length=MAX_KEYWORDS)
+
+    @field_validator("keywords")
+    @classmethod
+    def _dedupe_keywords(cls, v: list[Keyword]) -> list[Keyword]:
+        seen: set[str] = set()
+        out: list[Keyword] = []
+        for kw in v:
+            key = " ".join(kw.text.split()).casefold()
+            if key not in seen:
+                seen.add(key)
+                out.append(kw)
+        return out
 
     @field_validator("name")
     @classmethod
@@ -74,6 +112,8 @@ class ViewResult(BaseModel):
     letters: list[str]
     fields: list[ResolvedField]
     filter_columns: list[str]
+    highlight_columns: list[str] = Field(default_factory=list)
+    keywords: list[Keyword] = Field(default_factory=list)
     rows: list[list[str]]
     row_numbers: list[int]
     warnings: list[str]
@@ -180,11 +220,20 @@ def apply_layout(sheet: Sheet, layout: Layout) -> ViewResult:
         else:
             warnings.append(f"Filter column “{name}” not found in this sheet.")
 
+    highlight_columns: list[str] = []
+    for name in layout.highlight_columns:
+        if name in headers:
+            highlight_columns.append(name)
+        else:
+            warnings.append(f"Highlight column “{name}” not found in this sheet.")
+
     return ViewResult(
         headers=headers,
         letters=letters,
         fields=fields,
         filter_columns=filter_columns,
+        highlight_columns=highlight_columns,
+        keywords=list(layout.keywords),
         rows=rows,
         row_numbers=numbers,
         warnings=warnings,

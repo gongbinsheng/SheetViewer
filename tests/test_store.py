@@ -55,3 +55,25 @@ def test_list_skips_broken_files(isolated_home):
 )
 def test_slugify(name, slug):
     assert store.slugify(name) == slug
+
+
+def test_keywords_round_trip():
+    layout = Layout.model_validate(
+        {
+            **make().model_dump(),
+            "highlight_columns": ["Notes"],
+            "keywords": [{"text": "urgent", "color": "#ffe066"}, {"text": "late fee", "color": "#a5d8ff"}],
+        }
+    )
+    store.save_layout(layout)
+    loaded = store.get_layout("Weekly Sales")
+    assert loaded.highlight_columns == ["Notes"]
+    assert [(k.text, k.color) for k in loaded.keywords] == [("urgent", "#ffe066"), ("late fee", "#a5d8ff")]
+
+
+def test_layout_file_without_keywords_still_loads(isolated_home):
+    path = isolated_home / "layouts" / "old.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"name": "Old", "header_row": 2, "fields": [{"source": "Notes"}]}), encoding="utf-8")
+    old = store.get_layout("Old")
+    assert old.highlight_columns == [] and old.keywords == []

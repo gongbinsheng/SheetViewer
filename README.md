@@ -53,9 +53,18 @@ Supported files: `.xlsx`, `.xlsm`, `.xlsb`, `.xls`, `.ods`. The viewer shows the
    - **Auto**: fits the text, up to about 20 lines, then scrolls inside the field.
    - **1, 3, 5, 10 or 20 lines**: always that tall, so fields stay in the same place from row to row; longer text scrolls inside. **1 line** cuts text off with "…" and shows the full text on hover.
    - **Unlimited**: shows all the text; the page scrolls instead. Tick **Filter** for the columns that should get a filter by default.
-3. Check the preview, give the layout a name and **Save**.
+3. Optionally, highlight keywords (see below).
+4. Check the preview, give the layout a name and **Save**.
 
 Fields are matched by header text, so a layout keeps working when columns move. If a header is missing, the saved column letter is used, with a warning.
+
+### Highlighting keywords
+
+In the designer, the **Highlight keywords** box holds a list of words or phrases. Type one and press Enter, or paste a list separated by commas or new lines. Each keyword gets its own background color; click its color square to change it, edit its text in place, or ✕ to remove it.
+
+Tick **Highlight** on the columns to search. In those columns every match is marked with its keyword's color, both on the page and under **Show other columns**. The viewer shows the keywords and their colors under the filters.
+
+Matching ignores case and looks for whole words: `pay` matches "Pay" and "pay." but not "payment". A phrase like `late fee` also matches "Late  Fee" or a line break between the words. When keywords overlap, the longer one wins.
 
 ## Where layouts are stored
 

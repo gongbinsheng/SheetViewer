@@ -29,6 +29,7 @@
         <button id="add-filter" type="button" class="ghost">+ Add filter</button>
         <button id="clear-filters" type="button" class="ghost">Clear all</button>
       </div>
+      <div id="legend" class="legend" hidden></div>
       <form id="pager" class="pager" autocomplete="off" novalidate>
         <button id="prev" type="button" title="Previous row (←)">◀ Prev</button>
         <input id="pos-input" type="number" min="1" inputmode="numeric" aria-label="Row number">
@@ -95,6 +96,15 @@
           <span id="d-count" class="muted"></span>
         </div>
         <p class="hint muted">Tick fields to show. Drag (or ↑ ↓) to reorder. “Filter” adds a filter on the page by default.</p>
+        <details class="keywords" open>
+          <summary>Highlight keywords <span id="d-kw-count" class="muted"></span></summary>
+          <div class="kw-add">
+            <input id="d-kw-input" type="text" placeholder="Add keywords… (comma or one per line)" aria-label="Add keywords">
+            <button id="d-kw-add" type="button">Add</button>
+          </div>
+          <ul id="d-kw-list" class="kw-list"></ul>
+          <p id="d-kw-hint" class="kw-hint muted"></p>
+        </details>
         <ol id="d-fields" class="field-list"></ol>
       </section>
 

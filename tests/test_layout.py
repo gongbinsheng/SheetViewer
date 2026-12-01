@@ -2,7 +2,7 @@ import pytest
 from pydantic import ValidationError
 
 from make_fixtures import LONG_NOTE, N_ROWS
-from sheetviewer.layout import FieldSpec, Layout, apply_layout, build_headers, default_layout
+from sheetviewer.layout import MAX_KEYWORDS, FieldSpec, Keyword, Layout, apply_layout, build_headers, default_layout
 from sheetviewer.reader import Sheet, open_workbook
 
 
@@ -145,3 +145,51 @@ def test_height_defaults_to_auto(data_sheet):
     spec = FieldSpec.model_validate({"source": "Notes", "span": "full"})
     assert spec.height == "auto"
     assert all(f.height == "auto" for f in apply_layout(data_sheet, default_layout()).fields)
+
+
+def test_highlight_columns_resolve_and_warn(data_sheet):
+    layout = Layout(
+        name="HL",
+        header_row=4,
+        highlight_columns=["Notes", "Nope"],
+        keywords=[Keyword(text="urgent", color="#ffe066")],
+    )
+    result = apply_layout(data_sheet, layout)
+    assert result.highlight_columns == ["Notes"]
+    assert [k.text for k in result.keywords] == ["urgent"]
+    assert "Highlight column “Nope” not found in this sheet." in result.warnings
+
+
+def test_keyword_defaults_are_empty(data_sheet):
+    layout = Layout(name="Plain", header_row=4)
+    assert layout.highlight_columns == [] and layout.keywords == []
+    result = apply_layout(data_sheet, layout)
+    assert result.highlight_columns == [] and result.keywords == []
+
+
+def test_keyword_validation():
+    assert Keyword(text="  late fee ", color="#FFCC00") == Keyword(text="late fee", color="#ffcc00")
+    for bad in ["ffcc00", "#fc0", "#ffcc0g", "red", ""]:
+        with pytest.raises(ValidationError):
+            Keyword(text="x", color=bad)
+    with pytest.raises(ValidationError):
+        Keyword(text="   ", color="#ffcc00")
+    with pytest.raises(ValidationError):
+        Keyword(text="x" * 201, color="#ffcc00")
+
+
+def test_duplicate_keywords_are_dropped():
+    layout = Layout(
+        name="Dupes",
+        keywords=[
+            {"text": "Late Fee", "color": "#ffe066"},
+            {"text": "late  fee", "color": "#a5d8ff"},
+            {"text": "pay", "color": "#b2f2bb"},
+        ],
+    )
+    assert [(k.text, k.color) for k in layout.keywords] == [("Late Fee", "#ffe066"), ("pay", "#b2f2bb")]
+
+
+def test_too_many_keywords():
+    with pytest.raises(ValidationError):
+        Layout(name="Many", keywords=[{"text": f"k{i}", "color": "#ffe066"} for i in range(MAX_KEYWORDS + 1)])

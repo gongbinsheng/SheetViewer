@@ -3,6 +3,7 @@
 import { api } from "./api.js";
 import { openDesigner } from "./designer.js";
 import { $, el, toast } from "./dom.js";
+import { buildMatcher } from "./highlight.js";
 import {
   clampPosition,
   decodeState,
@@ -30,6 +31,7 @@ const S = {
   filterSearch: [], // per-filter search text
   matching: [], // row indices that pass the filters
   pos: 0, // 1-based position within matching
+  hl: null, // keyword highlighting: {columns: Set<header>, matcher}
   designing: false,
 };
 
@@ -97,6 +99,8 @@ async function loadView(restore = null) {
   }
   S.view = view;
   S.headerIndex = indexHeaders(view.headers);
+  const matcher = buildMatcher(view.keywords);
+  S.hl = matcher && view.highlight_columns.length ? { columns: new Set(view.highlight_columns), matcher } : null;
   S.filters = (restore?.filters ?? view.filter_columns.map((c) => ({ column: c, value: null }))).filter((f) =>
     S.headerIndex.has(f.column),
   );
@@ -115,6 +119,7 @@ function fileGone(message) {
   $("#others").hidden = true;
   $("#no-rows").hidden = true;
   $("#warnings").hidden = true;
+  $("#legend").hidden = true;
   $("#file-name").textContent = "";
   $("#empty").hidden = false;
   history.replaceState(null, "", location.pathname);
@@ -137,6 +142,7 @@ async function openLocalFile(file) {
 
 function renderAll() {
   renderWarnings();
+  renderLegend();
   renderFilters();
   renderPager();
   renderCurrent();
@@ -149,6 +155,16 @@ function renderWarnings() {
   const list = S.view?.warnings ?? [];
   box.replaceChildren(...list.map((w) => el("li", { text: w })));
   box.hidden = list.length === 0;
+}
+
+function renderLegend() {
+  const box = $("#legend");
+  const keywords = S.hl ? S.view.keywords : [];
+  box.replaceChildren(
+    keywords.length ? el("span", { class: "nav-label", text: "Highlights" }) : null,
+    ...keywords.map((k) => el("mark", { class: "kw", style: `--kw: ${k.color}`, text: k.text })),
+  );
+  box.hidden = keywords.length === 0;
 }
 
 function renderFilters() {
@@ -240,7 +256,7 @@ function renderCurrent() {
   }
   noRows.hidden = true;
   const row = view.rows[idx];
-  renderRecord($("#record"), view.fields, row);
+  renderRecord($("#record"), view.fields, row, S.hl);
   $("#excel-row").textContent = `Excel row ${view.row_numbers[idx]}`;
   const count = renderOthers(
     $("#others-body"),
@@ -248,6 +264,7 @@ function renderCurrent() {
     view.letters,
     view.fields.map((f) => f.index),
     row,
+    S.hl,
   );
   $("#others").hidden = count === 0;
   $("#others-summary").textContent = `Show other columns (${count})`;
