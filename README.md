@@ -96,4 +96,5 @@ Layout of the code:
 
 ## License
 
-AGPL-3.0-or-later. See [LICENSE](LICENSE).
+[GNU Affero General Public License v3.0](LICENSE) or any later version. See [LICENSE](LICENSE).
+
