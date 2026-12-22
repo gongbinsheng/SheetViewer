@@ -7,7 +7,7 @@ from pathlib import Path
 
 from fastapi import Body, FastAPI, HTTPException, Query, UploadFile
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -43,6 +43,15 @@ class RawResponse(BaseModel):
     rows: list[list[str]]
     letters: list[str]
     total_rows: int
+
+
+class PageFiles(StaticFiles):
+    """The page's scripts and styles; the browser checks for a newer copy on every load."""
+
+    def file_response(self, *args, **kwargs) -> Response:
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
 
 
 def _check_suffix(name: str) -> None:
@@ -173,5 +182,7 @@ def create_app(initial_path: str | None = None) -> FastAPI:
     def index() -> FileResponse:
         return FileResponse(STATIC_DIR / "index.html", headers={"Cache-Control": "no-store"})
 
-    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+    # Not "/static": browsers may still hold copies from there, cached by versions
+    # before 0.5.1, which sent no Cache-Control.
+    app.mount("/ui", PageFiles(directory=STATIC_DIR), name="ui")
     return app

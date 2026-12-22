@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -104,3 +106,18 @@ def test_errors(client, messy_xlsx, tmp_path):
 def test_rejects_foreign_host(messy_xlsx):
     client = TestClient(create_app(), base_url="http://evil.example")
     assert client.get("/api/session").status_code == 400
+
+
+def test_page_scripts_are_revalidated_after_an_upgrade(client):
+    """A browser must never pair a new page with scripts cached from an older version."""
+    page = client.get("/")
+    assert page.headers["cache-control"] == "no-store"
+    urls = re.findall(r'(?:src|href)="(/[^"]+)"', page.text)
+    assert len(urls) == 2  # style.css and viewer.js
+    for url in urls:
+        res = client.get(url)
+        assert res.status_code == 200
+        assert res.headers["cache-control"] == "no-cache"
+        again = client.get(url, headers={"If-None-Match": res.headers["etag"]})
+        assert again.status_code == 304
+        assert again.headers["cache-control"] == "no-cache"
