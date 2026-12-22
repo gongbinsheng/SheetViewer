@@ -19,45 +19,82 @@
     <label class="pick">Layout <select id="layout-select"></select></label>
     <button id="edit-layout-btn" type="button" disabled>Edit layout</button>
     <button id="new-layout-btn" type="button" disabled>New layout</button>
+    <button id="panel-btn" type="button" class="panel-btn" aria-expanded="false" aria-controls="panel" disabled>Settings</button>
   </header>
 
-  <div id="viewer">
-    <nav class="navbar" id="navbar" hidden>
-      <div class="filter-row">
-        <span class="nav-label">Filters</span>
-        <div id="filters" class="filters"></div>
-        <button id="add-filter" type="button" class="ghost">+ Add filter</button>
-        <button id="clear-filters" type="button" class="ghost">Clear all</button>
-      </div>
-      <div id="legend" class="legend" hidden></div>
-      <form id="pager" class="pager" autocomplete="off" novalidate>
-        <button id="prev" type="button" title="Previous row (←)">◀ Prev</button>
-        <input id="pos-input" type="number" min="1" inputmode="numeric" aria-label="Row number">
-        <span id="pos-total" class="pos-total">of 0</span>
-        <button id="next" type="button" title="Next row (→)">Next ▶</button>
-        <button id="go" type="submit">Go</button>
-        <span id="excel-row" class="excel-row"></span>
-      </form>
-    </nav>
+  <div id="viewer" class="viewer">
+    <div class="viewer-main">
+      <nav class="navbar" id="navbar" hidden>
+        <form id="pager" class="pager" autocomplete="off" novalidate>
+          <button id="prev" type="button" title="Previous row (←)">◀ Prev</button>
+          <input id="pos-input" type="number" min="1" inputmode="numeric" aria-label="Row number">
+          <span id="pos-total" class="pos-total">of 0</span>
+          <button id="next" type="button" title="Next row (→)">Next ▶</button>
+          <button id="go" type="submit">Go</button>
+          <span id="excel-row" class="excel-row"></span>
+        </form>
+        <div id="summary" class="summary" hidden></div>
+      </nav>
 
-    <ul id="warnings" class="warnings" hidden></ul>
+      <ul id="warnings" class="warnings" hidden></ul>
 
-    <main class="page">
-      <div id="record" class="record"></div>
-      <p id="no-rows" class="no-rows" hidden></p>
-      <details id="others" class="others" hidden>
-        <summary id="others-summary">Show other columns</summary>
-        <div id="others-body" class="others-body"></div>
-      </details>
-    </main>
+      <main class="page">
+        <div id="record" class="record"></div>
+        <p id="no-rows" class="no-rows" hidden></p>
+        <details id="others" class="others" hidden>
+          <summary id="others-summary">Show other columns</summary>
+          <div id="others-body" class="others-body"></div>
+        </details>
+      </main>
 
-    <div id="empty" class="empty-state">
-      <div class="empty-box">
-        <h1>Open an Excel file</h1>
-        <p>Drop a file anywhere on this page, or use <strong>Open file…</strong>.</p>
-        <p class="muted">.xlsx · .xlsm · .xlsb · .xls · .ods — files are read on this computer only.</p>
+      <div id="empty" class="empty-state">
+        <div class="empty-box">
+          <h1>Open an Excel file</h1>
+          <p>Drop a file anywhere on this page, or use <strong>Open file…</strong>.</p>
+          <p class="muted">.xlsx · .xlsm · .xlsb · .xls · .ods — files are read on this computer only.</p>
+        </div>
       </div>
     </div>
+
+    <!-- Settings panel: one <details class="panel-section"> per feature. -->
+    <aside id="panel" class="panel" aria-label="Settings" hidden>
+      <div class="panel-body">
+        <details class="panel-section" open>
+          <summary>Filters</summary>
+          <div id="filters" class="filters"></div>
+          <div class="panel-actions">
+            <button id="add-filter" type="button" class="ghost">+ Add filter</button>
+            <button id="clear-filters" type="button" class="ghost" title="Set every filter back to (All)">Clear all</button>
+          </div>
+        </details>
+
+        <details class="panel-section" open>
+          <summary>Highlights <span id="p-kw-count" class="muted"></span></summary>
+          <div class="kw-add">
+            <input id="p-kw-input" type="text" placeholder="Add keywords…" aria-label="Add keywords, separated by commas">
+            <button id="p-kw-add" type="button">Add</button>
+          </div>
+          <ul id="p-kw-list" class="kw-list"></ul>
+          <p id="p-kw-hint" class="kw-hint muted"></p>
+          <details class="search-in">
+            <summary id="p-cols-summary">Search in</summary>
+            <div class="panel-actions">
+              <button id="p-cols-all" type="button" class="ghost">All</button>
+              <button id="p-cols-none" type="button" class="ghost">None</button>
+            </div>
+            <div id="p-cols" class="col-list"></div>
+          </details>
+        </details>
+      </div>
+
+      <footer class="panel-foot">
+        <p id="p-status" class="muted" role="status"></p>
+        <div class="panel-actions">
+          <button id="p-save" type="button" class="primary" disabled>Save to layout</button>
+          <button id="p-reset" type="button" title="Go back to the layout's saved filters and highlights" disabled>Reset</button>
+        </div>
+      </footer>
+    </aside>
   </div>
 
   <section id="designer" class="designer" hidden>

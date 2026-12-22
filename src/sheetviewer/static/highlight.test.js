@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { PALETTE, buildMatcher, nextColor, splitHighlights, splitKeywordInput } from "./highlight.js";
+import { PALETTE, buildMatcher, cleanKeywords, nextColor, splitHighlights, splitKeywordInput } from "./highlight.js";
 
 const kw = (text, color = "#ffe066") => ({ text, color });
 const marked = (text, keywords) =>
@@ -97,4 +97,15 @@ test("nextColor picks unused palette colors, then cycles", () => {
 
 test("splitKeywordInput splits on commas and new lines", () => {
   assert.deepEqual(splitKeywordInput(" pay, late fee\nurgent,,\r\n "), ["pay", "late fee", "urgent"]);
+});
+
+test("cleanKeywords trims, drops blanks and repeats, and copies", () => {
+  const input = [kw(" late  fee "), kw("  "), kw("LATE fee", "#a5d8ff"), kw("pay")];
+  const out = cleanKeywords(input);
+  assert.deepEqual(
+    out.map((k) => k.text),
+    ["late  fee", "pay"],
+  );
+  assert.notEqual(out[1], input[3]);
+  assert.deepEqual(cleanKeywords(undefined), []);
 });

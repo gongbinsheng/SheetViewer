@@ -41,6 +41,19 @@ export function splitKeywordInput(text) {
     .filter(Boolean);
 }
 
+/** Keywords ready to save: trimmed copies, without blanks or repeats (the first one wins). */
+export function cleanKeywords(keywords) {
+  const seen = new Set();
+  const out = [];
+  for (const { text, color } of keywords ?? []) {
+    const key = keywordKey(text);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ text: text.trim(), color });
+  }
+  return out;
+}
+
 const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const WORD_CHAR = /[\p{L}\p{N}_]/u;

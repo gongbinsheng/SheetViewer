@@ -85,15 +85,37 @@ export function keepPosition(prevRowIndex, matching) {
   return at >= 0 ? at + 1 : 1;
 }
 
-/** Serialize view state into a URL hash (without the leading '#'). */
-export function encodeState({ file, sheet, layout, filters, pos }) {
+/**
+ * Serialize view state into a URL hash (without the leading '#').
+ * `highlights` is {keywords, columns}, or null when they are the layout's own.
+ */
+export function encodeState({ file, sheet, layout, filters, highlights, pos }) {
   const p = new URLSearchParams();
   if (file) p.set("file", file);
   if (sheet) p.set("sheet", sheet);
   if (layout) p.set("layout", layout);
   if (filters && filters.length) p.set("f", JSON.stringify(filters.map((f) => [f.column, f.value])));
+  if (highlights) {
+    p.set("hl", JSON.stringify([highlights.keywords.map((k) => [k.text, k.color]), highlights.columns]));
+  }
   if (pos) p.set("pos", String(pos));
   return p.toString();
+}
+
+function decodeHighlights(text) {
+  let raw;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(raw) || !Array.isArray(raw[0]) || !Array.isArray(raw[1])) return null;
+  return {
+    keywords: raw[0]
+      .filter((k) => Array.isArray(k) && typeof k[0] === "string" && /^#[0-9a-f]{6}$/i.test(k[1]))
+      .map(([text, color]) => ({ text, color: color.toLowerCase() })),
+    columns: raw[1].filter((c) => typeof c === "string"),
+  };
 }
 
 /** Parse a URL hash produced by encodeState. Bad input yields empty fields. */
@@ -118,6 +140,7 @@ export function decodeState(hash) {
     sheet: p.get("sheet"),
     layout: p.get("layout"),
     filters,
+    highlights: p.has("hl") ? decodeHighlights(p.get("hl")) : null,
     pos: Number.isFinite(pos) ? pos : null,
   };
 }

@@ -41,10 +41,21 @@ Supported files: `.xlsx`, `.xlsm`, `.xlsb`, `.xls`, `.ods`. The viewer shows the
 
 - **Open file…**, or drag a file onto the page.
 - Choose a **Sheet** and a **Layout**. The built-in **All columns** layout shows every column, with row 1 as the header.
-- **Filters**: pick a column and a value. Rows must match every filter. Each value list only offers values that still exist under the other filters, with counts. **+ Add filter** adds a filter on any column, including hidden ones; ✕ removes it; **Clear all** resets the values.
 - **◀ Prev / Next ▶**, or the ▲▼ arrows on the row number (or ↑ ↓ while it has focus) to move straight to that row. A typed row number waits until you press **Go** (or Enter). The ← → keys also move between rows, and Home / End jump to the first or last row. The real **Excel row** number is shown on the right.
 - **Show other columns** lists the columns the layout hides.
-- The address bar keeps the layout, filters and row, so reloading the page keeps your place while the server is running.
+- The address bar keeps the layout, filters, unsaved highlights and row, so reloading the page keeps your place while the server is running.
+
+### Settings panel
+
+**Settings** (top right) opens and closes a panel beside the record. Changes show immediately.
+
+- **Filters**: pick a column and a value. Rows must match every filter. Each value list only offers values that still exist under the other filters, with counts. **+ Add filter** adds a filter on any column, including hidden ones; ✕ removes it; **Clear all** resets the values.
+- **Highlights**: add, recolor, edit or remove keywords (see [Highlighting keywords](#highlighting-keywords)). **Search in** picks the columns to search. If none are picked, adding a keyword picks all the columns on the page.
+- **Save to layout** keeps the changes in the current layout: which columns have a filter (not the values you chose), the keywords and the columns to search. Until then they are temporary, and switching file, sheet or layout drops them. **Reset** goes back to what the layout has saved.
+
+The built-in **All columns** layout can't be changed. Use **New layout** instead: the designer starts with your unsaved highlights, and with any filters whose columns it finds. **Edit layout** also starts with your unsaved changes.
+
+While the panel is closed, a line under the row number shows the active filters and keywords.
 
 ### Layout designer (New layout / Edit layout)
 
@@ -60,9 +71,9 @@ Fields are matched by header text, so a layout keeps working when columns move. 
 
 ### Highlighting keywords
 
-In the designer, the **Highlight keywords** box holds a list of words or phrases. Type one and press Enter, or paste a list separated by commas or new lines. Each keyword gets its own background color; click its color square to change it, edit its text in place, or ✕ to remove it.
+The designer's **Highlight keywords** box and the **Highlights** section of the settings panel hold a list of words or phrases. Type one and press Enter, or paste a list separated by commas or new lines. Each keyword gets its own background color; click its color square to change it, edit its text in place, or ✕ to remove it.
 
-Tick **Highlight** on the columns to search. In those columns every match is marked with its keyword's color, both on the page and under **Show other columns**. The viewer shows the keywords and their colors under the filters.
+Tick the columns to search: **Highlight** in the designer, or **Search in** in the panel. In those columns every match is marked with its keyword's color, both on the page and under **Show other columns**.
 
 Matching ignores case and counts partial matches: a keyword can be any part of a word, and the whole word is highlighted. So `confus` marks "Confusion", "confusing" and "unconfused", and `pay` marks "Pay" and "payment". Hyphenated words count as one word, so `alike` marks all of "look-alike" and "sound-alike". A phrase like `late fee` also matches "Late  Fee" or a line break between the words. When keywords overlap, the longer one wins.
 
@@ -92,7 +103,7 @@ Layout of the code:
 - `store.py`: layout JSON files
 - `app.py`: FastAPI routes
 - `cli.py`: the `sheetviewer` command
-- `static/`: the page (plain HTML/CSS/JS, no build step). `navigator.js` holds the pure filter and navigation logic.
+- `static/`: the page (plain HTML/CSS/JS, no build step). `navigator.js` holds the pure filter and navigation logic, and `settings.js` compares and saves the settings panel's changes.
 
 ## License
 

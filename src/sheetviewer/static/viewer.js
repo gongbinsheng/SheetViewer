@@ -3,7 +3,8 @@
 import { api } from "./api.js";
 import { openDesigner } from "./designer.js";
 import { $, el, toast } from "./dom.js";
-import { buildMatcher } from "./highlight.js";
+import { buildMatcher, cleanKeywords } from "./highlight.js";
+import { createKeywordEditor } from "./keywords.js";
 import {
   clampPosition,
   decodeState,
@@ -15,9 +16,11 @@ import {
   valueOptions,
 } from "./navigator.js";
 import { renderOthers, renderRecord } from "./record.js";
+import { mergeIntoLayout, resetFilters, sameSettings } from "./settings.js";
 
 const SEARCH_THRESHOLD = 100; // value lists longer than this get a search box
 const LAST_LAYOUT_KEY = "sheetviewer.lastLayout";
+const PANEL_KEY = "sheetviewer.panel"; // "open" | "closed"
 
 const S = {
   allColumns: "All columns",
@@ -31,9 +34,14 @@ const S = {
   filterSearch: [], // per-filter search text
   matching: [], // row indices that pass the filters
   pos: 0, // 1-based position within matching
-  hl: null, // keyword highlighting: {columns: Set<header>, matcher}
+  keywords: [], // [{text, color}], edited in the settings panel
+  highlightColumns: [], // headers searched for keywords
+  hl: null, // derived from the two above: {columns: Set<header>, matcher}
+  panelOpen: false,
   designing: false,
 };
+
+let keywordEditor = null;
 
 // ---------------------------------------------------------------- loading
 
@@ -99,8 +107,9 @@ async function loadView(restore = null) {
   }
   S.view = view;
   S.headerIndex = indexHeaders(view.headers);
-  const matcher = buildMatcher(view.keywords);
-  S.hl = matcher && view.highlight_columns.length ? { columns: new Set(view.highlight_columns), matcher } : null;
+  S.keywords = cleanKeywords(restore?.highlights?.keywords ?? view.keywords);
+  S.highlightColumns = (restore?.highlights?.columns ?? view.highlight_columns).filter((c) => S.headerIndex.has(c));
+  S.hl = buildHighlighting();
   S.filters = (restore?.filters ?? view.filter_columns.map((c) => ({ column: c, value: null }))).filter((f) =>
     S.headerIndex.has(f.column),
   );
@@ -119,10 +128,10 @@ function fileGone(message) {
   $("#others").hidden = true;
   $("#no-rows").hidden = true;
   $("#warnings").hidden = true;
-  $("#legend").hidden = true;
   $("#file-name").textContent = "";
   $("#empty").hidden = false;
   history.replaceState(null, "", location.pathname);
+  renderPanel();
   updateButtons();
   toast(message);
 }
@@ -142,8 +151,10 @@ async function openLocalFile(file) {
 
 function renderAll() {
   renderWarnings();
-  renderLegend();
+  renderPanel();
   renderFilters();
+  renderHighlightSettings();
+  renderSaveState();
   renderPager();
   renderCurrent();
   updateButtons();
@@ -157,14 +168,28 @@ function renderWarnings() {
   box.hidden = list.length === 0;
 }
 
-function renderLegend() {
-  const box = $("#legend");
-  const keywords = S.hl ? S.view.keywords : [];
+/** Show or hide the settings panel, and the summary line that stands in for it. */
+function renderPanel() {
+  const show = S.panelOpen && !!S.view;
+  $("#panel").hidden = !show;
+  $("#viewer").classList.toggle("with-panel", show);
+  $("#panel-btn").setAttribute("aria-expanded", String(show));
+  renderSummary();
+}
+
+/** With the panel closed: which filters and highlights are in effect. */
+function renderSummary() {
+  const box = $("#summary");
+  const show = !S.panelOpen && !!S.view;
+  const active = show ? S.filters.filter((f) => f.value !== null) : [];
+  const keywords = show && S.hl ? cleanKeywords(S.keywords) : [];
   box.replaceChildren(
-    keywords.length ? el("span", { class: "nav-label", text: "Highlights" }) : null,
+    ...(active.length ? [el("span", { class: "nav-label", text: "Filters" })] : []),
+    ...active.map((f) => el("span", { class: "chip", text: `${f.column} = ${valueLabel(f.value)}` })),
+    ...(keywords.length ? [el("span", { class: "nav-label", text: "Highlights" })] : []),
     ...keywords.map((k) => el("mark", { class: "kw", style: `--kw: ${k.color}`, text: k.text })),
   );
-  box.hidden = keywords.length === 0;
+  box.hidden = box.childElementCount === 0;
 }
 
 function renderFilters() {
@@ -218,14 +243,68 @@ function renderFilters() {
         "div",
         { class: `filter${f.value !== null ? " active" : ""}${noMatch ? " no-match" : ""}` },
         colSel,
-        el("span", { class: "eq", text: "=" }),
+        el("button", {
+          type: "button",
+          class: "remove",
+          title: "Remove filter",
+          "aria-label": `Remove filter on ${f.column}`,
+          text: "✕",
+          onclick: () => removeFilter(i),
+        }),
         search,
         valSel,
-        el("button", { type: "button", class: "remove", title: "Remove filter", text: "✕", onclick: () => removeFilter(i) }),
       );
     }),
   );
   $("#clear-filters").disabled = !S.filters.some((f) => f.value !== null);
+}
+
+/** The panel's highlight section: keyword chips and the columns to search. */
+function renderHighlightSettings() {
+  keywordEditor.render();
+  const shown = new Set(S.view.fields.map((f) => f.header));
+  const hidden = S.view.headers.filter((h) => !shown.has(h));
+  const row = (header) =>
+    el(
+      "label",
+      { class: "check" },
+      el("input", {
+        type: "checkbox",
+        checked: S.highlightColumns.includes(header),
+        onchange: (e) => {
+          S.highlightColumns = S.highlightColumns.filter((c) => c !== header);
+          if (e.target.checked) S.highlightColumns.push(header);
+          highlightsChanged();
+        },
+      }),
+      el("span", { class: "col-name", text: header, title: header }),
+    );
+  $("#p-cols").replaceChildren(
+    ...[...shown].map(row),
+    ...(hidden.length ? [el("div", { class: "col-group muted", text: "Not on the page" })] : []),
+    ...hidden.map(row),
+  );
+  renderHighlightHint();
+}
+
+function renderHighlightHint() {
+  const n = S.highlightColumns.length;
+  $("#p-cols-summary").textContent = `Search in: ${n} of ${S.view.headers.length} columns`;
+  const hint = $("#p-kw-hint");
+  if (!S.keywords.length) hint.textContent = "Matches part of a word too (“confus” → confusion), any case.";
+  else hint.textContent = n ? "" : "Nothing is searched yet. Tick columns under “Search in”.";
+  hint.hidden = !hint.textContent;
+}
+
+function renderSaveState() {
+  const changed = !sameSettings(currentSettings(), savedSettings());
+  const builtIn = S.layoutName === S.allColumns;
+  $("#p-save").disabled = !changed || builtIn;
+  $("#p-save").title = builtIn
+    ? `“${S.allColumns}” is built in and can't be changed`
+    : `Keep these filters and highlights in “${S.layoutName}”. Chosen filter values are not saved.`;
+  $("#p-reset").disabled = !changed;
+  $("#p-status").textContent = !changed ? "" : builtIn ? "To keep these, use New layout." : "Changes not saved to the layout.";
 }
 
 function renderPager() {
@@ -274,6 +353,7 @@ function updateButtons() {
   const hasFile = !!S.file;
   $("#new-layout-btn").disabled = !hasFile;
   $("#edit-layout-btn").disabled = !hasFile || S.layoutName === S.allColumns;
+  $("#panel-btn").disabled = !S.view;
 }
 
 function updateHash() {
@@ -283,6 +363,9 @@ function updateHash() {
     sheet: S.sheet,
     layout: S.layoutName,
     filters: S.filters,
+    highlights: sameSettings({ ...currentSettings(), filterColumns: [] }, { ...savedSettings(), filterColumns: [] })
+      ? null
+      : { keywords: cleanKeywords(S.keywords), columns: S.highlightColumns },
     pos: S.pos,
   });
   history.replaceState(null, "", `#${hash}`);
@@ -298,11 +381,92 @@ function goTo(pos) {
   updateHash();
 }
 
+function currentSettings() {
+  return {
+    filterColumns: S.filters.map((f) => f.column),
+    highlightColumns: S.highlightColumns,
+    keywords: S.keywords,
+  };
+}
+
+/** What the layout holds, for the columns this sheet has. */
+function savedSettings() {
+  return {
+    filterColumns: S.view.filter_columns,
+    highlightColumns: S.view.highlight_columns,
+    keywords: S.view.keywords,
+  };
+}
+
+function buildHighlighting() {
+  const matcher = buildMatcher(S.keywords);
+  return matcher && S.highlightColumns.length ? { columns: new Set(S.highlightColumns), matcher } : null;
+}
+
+function highlightsChanged() {
+  S.hl = buildHighlighting();
+  renderHighlightHint();
+  renderSaveState();
+  renderSummary();
+  renderCurrent();
+  updateHash();
+}
+
+function setHighlightColumns(columns) {
+  S.highlightColumns = columns;
+  renderHighlightSettings();
+  highlightsChanged();
+}
+
+function keywordsChanged({ added }) {
+  // Make a new keyword visible at once: with no columns chosen, search the ones on the page.
+  if (added && !S.highlightColumns.length) setHighlightColumns([...new Set(S.view.fields.map((f) => f.header))]);
+  else highlightsChanged();
+}
+
+function togglePanel() {
+  S.panelOpen = !S.panelOpen;
+  localStorage.setItem(PANEL_KEY, S.panelOpen ? "open" : "closed");
+  renderPanel();
+}
+
+/** Write the panel's settings into the layout file, leaving the row and filter values alone. */
+async function saveToLayout() {
+  const { view, layoutName: name } = S;
+  const settings = structuredClone(currentSettings());
+  try {
+    const layout = await api.getLayout(name);
+    const saved = await api.saveLayout(name, mergeIntoLayout(layout, settings, view.headers), true);
+    const here = (c) => view.headers.includes(c);
+    view.filter_columns = saved.filter_columns.filter(here);
+    view.highlight_columns = saved.highlight_columns.filter(here);
+    view.keywords = saved.keywords;
+  } catch (err) {
+    toast(err.message);
+    return;
+  }
+  toast(`Saved to layout “${name}”`, "info");
+  if (S.view !== view) return; // another sheet or layout was opened meanwhile
+  renderSaveState();
+  updateHash();
+}
+
+function resetSettings() {
+  const saved = savedSettings();
+  S.keywords = cleanKeywords(saved.keywords);
+  S.filters = resetFilters(S.filters, saved.filterColumns);
+  S.filterSearch = S.filters.map(() => "");
+  setHighlightColumns([...saved.highlightColumns]);
+  filtersChanged();
+}
+
 function filtersChanged() {
   const prev = S.matching[S.pos - 1] ?? null;
   S.matching = filterRows(S.view.rows, S.filters, S.headerIndex);
   S.pos = keepPosition(prev, S.matching);
   renderFilters();
+  renderSaveState();
+  renderSummary();
   renderPager();
   renderCurrent();
   updateHash();
@@ -344,10 +508,14 @@ function clearFilters() {
 
 async function startDesigner(editName) {
   if (!S.file) return;
+  // Take unsaved panel changes along, so the designer shows what the page shows.
+  const settings = S.view ? structuredClone(currentSettings()) : null;
+  const unsaved = settings && !sameSettings(settings, savedSettings()) ? settings : null;
   let layout = null;
   if (editName) {
     try {
       layout = await api.getLayout(editName);
+      if (unsaved) layout = mergeIntoLayout(layout, unsaved, S.view.headers);
     } catch (err) {
       toast(err.message);
       return;
@@ -361,6 +529,7 @@ async function startDesigner(editName) {
     file: S.file,
     sheet: S.sheet,
     layout,
+    seed: layout ? null : unsaved,
     existing: S.layouts,
     onDone: async (result) => {
       S.designing = false;
@@ -380,7 +549,7 @@ async function startDesigner(editName) {
 }
 
 function setTopbarEnabled(on) {
-  for (const id of ["#open-btn", "#sheet-select", "#layout-select", "#edit-layout-btn", "#new-layout-btn"]) {
+  for (const id of ["#open-btn", "#sheet-select", "#layout-select", "#edit-layout-btn", "#new-layout-btn", "#panel-btn"]) {
     $(id).disabled = !on;
   }
   if (on) {
@@ -419,6 +588,22 @@ function wire() {
   $("#edit-layout-btn").addEventListener("click", () => startDesigner(S.layoutName));
   $("#new-layout-btn").addEventListener("click", () => startDesigner(null));
 
+  const narrow = window.matchMedia("(max-width: 900px)").matches;
+  S.panelOpen = (localStorage.getItem(PANEL_KEY) ?? (narrow ? "closed" : "open")) === "open";
+  $("#panel-btn").addEventListener("click", togglePanel);
+  $("#p-save").addEventListener("click", saveToLayout);
+  $("#p-reset").addEventListener("click", resetSettings);
+  $("#p-cols-all").addEventListener("click", () => setHighlightColumns([...S.view.headers]));
+  $("#p-cols-none").addEventListener("click", () => setHighlightColumns([]));
+  keywordEditor = createKeywordEditor({
+    input: $("#p-kw-input"),
+    addButton: $("#p-kw-add"),
+    list: $("#p-kw-list"),
+    count: $("#p-kw-count"),
+    getKeywords: () => (S.view ? S.keywords : null),
+    onChange: keywordsChanged,
+  });
+
   $("#add-filter").addEventListener("click", addFilter);
   $("#clear-filters").addEventListener("click", clearFilters);
   $("#prev").addEventListener("click", () => goTo(S.pos - 1));
@@ -449,7 +634,8 @@ function wire() {
   document.addEventListener("keydown", (e) => {
     if (S.designing || !S.view || e.altKey || e.ctrlKey || e.metaKey) return;
     const tag = e.target?.tagName;
-    if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA" || e.target?.isContentEditable) return;
+    // Arrow keys do nothing in a checkbox, so they can still change rows there.
+    if ((tag === "INPUT" && e.target.type !== "checkbox") || tag === "SELECT" || tag === "TEXTAREA" || e.target?.isContentEditable) return;
     if (e.key === "ArrowLeft") goTo(S.pos - 1);
     else if (e.key === "ArrowRight") goTo(S.pos + 1);
     else if (e.key === "Home") goTo(1);

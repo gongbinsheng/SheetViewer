@@ -101,9 +101,29 @@ test("state round-trips through the URL hash", () => {
       { column: "Status", value: null },
       { column: "Notes", value: "" },
     ],
+    highlights: null,
     pos: 7,
   };
   assert.deepEqual(decodeState("#" + encodeState(state)), state);
+});
+
+test("unsaved highlights round-trip through the URL hash, even when empty", () => {
+  for (const highlights of [
+    { keywords: [{ text: "late & fee", color: "#ffe066" }], columns: ["Notes", "A,B"] },
+    { keywords: [], columns: [] },
+  ]) {
+    assert.deepEqual(decodeState("#" + encodeState({ file: "abc", highlights })).highlights, highlights);
+  }
+});
+
+test("decodeState drops malformed highlights", () => {
+  const hash = (value) => "#" + new URLSearchParams({ hl: JSON.stringify(value) });
+  assert.deepEqual(
+    decodeState(hash([[["ok", "#FFE066"], ["bad", "red;x:y"], [1, "#ffe066"], "junk"], ["Notes", 5]])).highlights,
+    { keywords: [{ text: "ok", color: "#ffe066" }], columns: ["Notes"] },
+  );
+  assert.equal(decodeState(hash({ a: 1 })).highlights, null);
+  assert.equal(decodeState("#hl=%7Bbad").highlights, null);
 });
 
 test("decodeState tolerates junk", () => {
@@ -112,6 +132,7 @@ test("decodeState tolerates junk", () => {
     sheet: null,
     layout: null,
     filters: null,
+    highlights: null,
     pos: null,
   });
 });
